@@ -104,6 +104,19 @@ const HOME_HTML = `<!DOCTYPE html>
   "knowsAbout":["Fotógrafo de Eventos Corporativos","Fotógrafo de Eventos","Fotógrafo no Rio de Janeiro"]
 }
 </script>
+
+<script type="application/ld+json">
+{
+  "@context":"https://schema.org",
+  "@type":"FAQPage",
+  "mainEntity":[
+    {"@type":"Question","name":"Quanto custa uma cobertura fotográfica?","acceptedAnswer":{"@type":"Answer","text":"Os preços variam conforme o escopo do evento, duração e número de fotógrafos. Envie uma mensagem no WhatsApp para orçamento personalizado."}},
+    {"@type":"Question","name":"Quanto tempo leva para receber as fotos?","acceptedAnswer":{"@type":"Answer","text":"Entregamos as fotos selecionadas e editadas em até 15 dias úteis após o evento."}},
+    {"@type":"Question","name":"Você trabalha fora do Rio de Janeiro?","acceptedAnswer":{"@type":"Answer","text":"Sim, realizamos coberturas em qualquer cidade do Brasil e exterior. Consulte disponibilidade."}},
+    {"@type":"Question","name":"Qual é a sua experiência?","acceptedAnswer":{"@type":"Answer","text":"Leandro Ribeiro é fotógrafo e diretor de criação com 20+ anos fotografando eventos corporativos, congressos, palestras, shows e grandes ativações."}}
+  ]
+}
+</script>
 <style>
   :root{
     --bg:#0a0a0b;
@@ -215,8 +228,6 @@ const HOME_HTML = `<!DOCTYPE html>
     .btn{flex:1;text-align:center}
   }
 
-  .admin-link{position:absolute;top:24px;right:24px;z-index:5;font-size:.78rem;letter-spacing:1px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:8px 14px}
-  .admin-link:hover{color:var(--ink);border-color:var(--accent)}
 
   /* ---- Rodapé / assinatura ---- */
   .site-footer{border-top:1px solid var(--line);padding:32px clamp(24px,5vw,72px);text-align:center}
@@ -230,10 +241,10 @@ const HOME_HTML = `<!DOCTYPE html>
 </head>
 <body>
   <header class="hero" role="banner">
-    <a class="admin-link" href="/admin">ADMIN</a>
     <div class="wrap">
       <div class="content">
         <h1>LEANDRO RIBEIRO <span class="sep">|</span> Fotógrafo <span class="sep">|</span> Diretor de Criação</h1>
+        <p style="margin-bottom:16px;font-size:1.05rem;color:var(--ink);line-height:1.6">20+ anos cobrindo eventos corporativos, congressos, palestras, shows e grandes ativações no Rio de Janeiro e Brasil.</p>
         <p class="meta">
           <a class="wa" href="https://wa.me/5521983267661" target="_blank" rel="noopener" aria-label="WhatsApp +55 21 98326 7661">+55 21.98326.7661</a>
           <span class="dot">·</span> Rio de Janeiro <span class="dot">·</span> Brasil <span class="dot">·</span>
@@ -301,6 +312,7 @@ const ADMIN_HTML = `<!DOCTYPE html>
 <style>${ADMIN_PANEL_CSS}</style></head>
 <body><div class="panel"><h1>Painel</h1><p class="sub">Acesso interno · Leandro Ribeiro</p>
 <a class="svc" href="/portfolio/admin">Portfólio (admin) <span class="arw">&rarr;</span></a>
+<a class="svc" href="/another/admin">another. (admin) <span class="arw">&rarr;</span></a>
 <a class="svc" href="/gallery/admin.html">LRP Gallery <span class="arw">&rarr;</span></a>
 <a class="svc" href="${MATEU_COFFEE}" target="_blank" rel="noopener">Mateu Coffee <span class="arw">&rarr;</span></a>
 <a class="svc" href="${ORIGON}" target="_blank" rel="noopener">Origon <span class="arw">&rarr;</span></a>
@@ -332,6 +344,11 @@ button.ghost{background:transparent;border:1px solid rgba(255,255,255,.2);color:
 .thumb button{position:absolute;top:-6px;right:-6px;margin:0;padding:0;width:20px;height:20px;line-height:20px;border-radius:50%;font-size:.75rem}
 .tag{color:#e8792b;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase}
 .msg{font-size:.8rem;color:#9a9a9e;margin-top:8px}
+.drop{margin-top:6px;border:1.5px dashed rgba(255,255,255,.24);border-radius:8px;padding:22px 16px;text-align:center;color:#9a9a9e;font-size:.85rem;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+.drop:hover{border-color:rgba(232,121,43,.6);color:#f4f4f5}
+.drop.over{border-color:#e8792b;background:rgba(232,121,43,.1);color:#f4f4f5}
+.drop strong{color:#e8792b;font-weight:600}
+.drop input{display:none}
 </style></head>
 <body>
 <h1>Portfólio <span style="color:#e8792b">—</span> Admin</h1>
@@ -372,8 +389,8 @@ async function load() {
       '<button onclick="saveGroup(\\'' + g.id + '\\')">Salvar</button>' +
       '<div class="thumbs">' + thumbs + '</div>' +
       '<label>Enviar fotos</label>' +
-      '<input type="file" class="f-files" accept="image/*" multiple>' +
-      '<button onclick="uploadPhotos(\\'' + g.id + '\\')">Enviar fotos</button>' +
+      '<div class="drop" data-drop="' + g.id + '">Arraste as fotos aqui ou <strong>clique para escolher</strong>' +
+      '<input type="file" class="f-files" accept="image/*" multiple></div>' +
       '<div class="msg" id="msg-' + g.id + '"></div>' +
       '</div>';
   }).join('');
@@ -390,17 +407,45 @@ async function saveGroup(id) {
   load();
 }
 
-async function uploadPhotos(id) {
-  var card = document.querySelector('.card[data-id="' + id + '"]');
-  var input = card.querySelector('.f-files');
-  if (!input.files.length) return;
+async function sendFiles(id, fileList) {
+  var files = Array.prototype.filter.call(fileList || [], function (f) { return f.type.indexOf('image/') === 0; });
   var msg = document.getElementById('msg-' + id);
-  msg.textContent = 'Enviando ' + input.files.length + ' foto(s)...';
+  if (!files.length) { if (msg) msg.textContent = 'Nenhuma imagem v\\u00e1lida.'; return; }
+  msg.textContent = 'Enviando ' + files.length + ' foto(s)...';
   var form = new FormData();
-  for (var i = 0; i < input.files.length; i++) form.append('files', input.files[i]);
-  await api('/portfolio/admin/api/groups/' + id + '/photos', { method: 'POST', body: form });
-  load();
+  files.forEach(function (f) { form.append('files', f); });
+  try {
+    await api('/portfolio/admin/api/groups/' + id + '/photos', { method: 'POST', body: form });
+    load();
+  } catch (err) {
+    msg.textContent = 'Erro no envio: ' + err.message;
+  }
 }
+
+// Arrastar e soltar (e clique para abrir o seletor) nas zonas de upload
+['dragenter', 'dragover', 'dragleave', 'drop'].forEach(function (ev) {
+  window.addEventListener(ev, function (e) {
+    var zone = e.target.closest ? e.target.closest('.drop') : null;
+    if (!zone && (ev === 'dragover' || ev === 'drop')) { e.preventDefault(); return; }
+    if (!zone) return;
+    e.preventDefault();
+    if (ev === 'dragenter' || ev === 'dragover') zone.classList.add('over');
+    else zone.classList.remove('over');
+    if (ev === 'drop') sendFiles(zone.dataset.drop, e.dataTransfer.files);
+  });
+});
+
+document.addEventListener('click', function (e) {
+  var zone = e.target.closest('.drop');
+  if (zone && e.target.tagName !== 'INPUT') zone.querySelector('.f-files').click();
+});
+
+document.addEventListener('change', function (e) {
+  if (!e.target.classList.contains('f-files')) return;
+  var zone = e.target.closest('.drop');
+  sendFiles(zone.dataset.drop, e.target.files);
+  e.target.value = '';
+});
 
 async function delPhoto(id, filename) {
   if (!confirm('Remover esta foto?')) return;
@@ -423,11 +468,241 @@ load();
 </script>
 </body></html>`;
 
+// ---- another.com.br: CMS (portfólio + textos) servido para o site estático no Firebase ----
+
+const ANOTHER_SEED_GROUPS = [
+  { id: "forum-de-presidentes", title: "Fórum de Presidentes", tag: "Corporativo", description: "", photos: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `img/portfolio/unicred-${n}.jpg`) },
+  { id: "jantar-de-presidentes", title: "Jantar de Presidentes", tag: "Eventos", description: "", photos: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `img/portfolio/jantar-${n}.jpg`) },
+  { id: "stand-allos", title: "Stand Allos", tag: "Ativação", description: "", photos: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `img/portfolio/allos-${n}.jpg`) },
+  { id: "20-anos-lei-de-recuperacao", title: "20 Anos — Lei de Recuperação", tag: "Institucional", description: "", photos: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `img/portfolio/fgv-${n}.jpg`) },
+  { id: "blockchain-rio", title: "Blockchain Rio", tag: "Corporativo", description: "", photos: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `img/portfolio/block-${n}.jpg`) },
+];
+
+const ANOTHER_CONTENT_FIELDS = [
+  { key: "heroEyebrow", label: "Hero — linha de apoio", value: "Fotografia · Filmes · Storytelling" },
+  { key: "heroTitle", label: "Hero — título (use <em>…</em> para o itálico laranja)", value: "Every story deserves <em>another</em> perspective." },
+  { key: "workTag", label: "Portfólio — legenda do topo", value: "Fotografia · Corporativo" },
+  { key: "aboutHeadline", label: "Sobre — frase principal", value: "A Another registra pessoas, marcas e momentos com o cuidado cinematográfico de quem sabe que a primeira leitura nunca é a única." },
+  { key: "aboutText", label: "Sobre — texto de apoio", value: "Projetos assinados por <strong>Leandro Ribeiro</strong>, profissional com mais de 20 anos de experiência nas áreas de fotografia, comunicação e design." },
+  { key: "contactEyebrow", label: "Contato — linha de apoio", value: "Vamos contar sua história" },
+  { key: "contactTitle", label: "Contato — título", value: "Sua história contada pela <em>nossa</em> perspectiva." },
+  { key: "contactEmail", label: "Contato — e-mail", value: "contato@another.com.br" },
+];
+
+async function getAnotherGroups(env) {
+  const raw = await env.PORTFOLIO_KV.get("another_groups");
+  return raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(ANOTHER_SEED_GROUPS));
+}
+
+async function saveAnotherGroups(env, groups) {
+  await env.PORTFOLIO_KV.put("another_groups", JSON.stringify(groups));
+}
+
+async function getAnotherContent(env) {
+  const raw = await env.PORTFOLIO_KV.get("another_content");
+  const stored = raw ? JSON.parse(raw) : {};
+  const content = {};
+  for (const f of ANOTHER_CONTENT_FIELDS) content[f.key] = typeof stored[f.key] === "string" ? stored[f.key] : f.value;
+  return content;
+}
+
+const ANOTHER_ADMIN_HTML = `<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>another. — Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+*{margin:0;box-sizing:border-box}
+body{font-family:'Inter',sans-serif;background:#141414;color:#F2EDE4;padding:24px;max-width:920px;margin:0 auto}
+h1{font-family:'Playfair Display',serif;font-size:1.7rem}
+h1 span{color:#E4572E}
+h2{font-family:'Playfair Display',serif;font-size:1.1rem;font-weight:700}
+p.sub{color:#6E6E6E;font-size:.9rem;margin:4px 0 28px}
+a{color:#E4572E;text-decoration:none}
+.card{border:1px solid rgba(242,237,228,.14);border-radius:10px;padding:18px 20px;margin-bottom:16px}
+label{display:block;font-size:.75rem;color:#6E6E6E;margin:12px 0 4px;letter-spacing:.04em}
+input,textarea{width:100%;background:#1D1D1D;border:1px solid rgba(242,237,228,.14);border-radius:6px;color:#F2EDE4;padding:8px 10px;font-family:inherit;font-size:.9rem}
+textarea{min-height:60px;resize:vertical}
+button{background:#E4572E;color:#141414;border:0;border-radius:6px;padding:8px 16px;font-weight:600;font-size:.85rem;cursor:pointer;margin-top:12px}
+button:hover{background:#F2803D}
+button.ghost{background:transparent;border:1px solid rgba(242,237,228,.2);color:#F2EDE4}
+button.danger{background:transparent;border:1px solid rgba(228,87,46,.5);color:#E4572E}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.thumb{position:relative;width:74px;height:74px}
+.thumb img{width:100%;height:100%;object-fit:cover;border-radius:4px;display:block}
+.thumb button{position:absolute;top:-6px;right:-6px;margin:0;padding:0;width:20px;height:20px;line-height:20px;border-radius:50%;font-size:.75rem}
+.tag{color:#E4572E;font-size:.7rem;letter-spacing:.12em;text-transform:uppercase}
+.msg{font-size:.8rem;color:#6E6E6E;margin-top:8px}
+.drop{margin-top:6px;border:1.5px dashed rgba(242,237,228,.24);border-radius:8px;padding:22px 16px;text-align:center;color:#6E6E6E;font-size:.85rem;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+.drop:hover{border-color:rgba(228,87,46,.6);color:#F2EDE4}
+.drop.over{border-color:#E4572E;background:rgba(228,87,46,.1);color:#F2EDE4}
+.drop strong{color:#E4572E;font-weight:600}
+.drop input{display:none}
+</style></head>
+<body>
+<h1>another<span>.</span> — Admin</h1>
+<p class="sub"><a href="https://www.another.com.br" target="_blank">Ver site</a> · <a href="/admin">Painel</a></p>
+
+<div class="card">
+  <h2>Textos do site</h2>
+  <form id="contentForm"></form>
+</div>
+
+<div class="card">
+  <h2>Novo trabalho</h2>
+  <form id="newGroupForm">
+    <label>Título</label><input name="title" required>
+    <label>Tag (ex: Corporativo, Eventos, Ativação)</label><input name="tag">
+    <label>Texto auxiliar</label><textarea name="description"></textarea>
+    <button type="submit">Criar trabalho</button>
+  </form>
+</div>
+
+<div id="groups"></div>
+
+<script>
+var SITE = 'https://www.another.com.br/';
+function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+function photoUrl(gid, p) {
+  if (/^https?:/.test(p)) return p;
+  if (p.indexOf('img/') === 0) return SITE + p;
+  return '/img/another/' + gid + '/' + p;
+}
+async function api(path, opts) {
+  var res = await fetch(path, opts);
+  if (!res.ok) throw new Error(await res.text());
+  return res.status === 204 ? null : res.json();
+}
+
+async function loadContent() {
+  var c = await api('/another/admin/api/content');
+  document.getElementById('contentForm').innerHTML = c.fields.map(function (f) {
+    var v = c.values[f.key] || '';
+    var big = v.length > 60;
+    return '<label>' + esc(f.label) + '</label>' +
+      (big ? '<textarea name="' + f.key + '">' + esc(v) + '</textarea>'
+           : '<input name="' + f.key + '" value="' + esc(v) + '">');
+  }).join('') + '<button type="submit">Salvar textos</button><div class="msg" id="msg-content"></div>';
+}
+
+async function load() {
+  var groups = await api('/another/admin/api/groups');
+  document.getElementById('groups').innerHTML = groups.map(function (g) {
+    var thumbs = g.photos.map(function (p) {
+      return '<div class="thumb"><img loading="lazy" src="' + photoUrl(g.id, p) + '">' +
+        '<button class="ghost" onclick="delPhoto(\\'' + g.id + '\\',\\'' + encodeURIComponent(p) + '\\')">\\u00d7</button></div>';
+    }).join('');
+    return '<div class="card" data-id="' + g.id + '">' +
+      '<div class="row"><h2>' + esc(g.title) + '</h2><span class="tag">' + esc(g.tag || '') + '</span></div>' +
+      '<label>T\\u00edtulo</label><input class="f-title" value="' + esc(g.title) + '">' +
+      '<label>Tag</label><input class="f-tag" value="' + esc(g.tag || '') + '">' +
+      '<label>Texto auxiliar</label><textarea class="f-desc">' + esc(g.description || '') + '</textarea>' +
+      '<div class="thumbs">' + thumbs + '</div>' +
+      '<label>Enviar fotos</label>' +
+      '<div class="drop" data-drop="' + g.id + '">Arraste as fotos aqui ou <strong>clique para escolher</strong>' +
+      '<input type="file" class="f-files" accept="image/*" multiple></div>' +
+      '<div class="row"><button onclick="saveGroup(\\'' + g.id + '\\')">Salvar</button>' +
+      '<button class="danger" onclick="delGroup(\\'' + g.id + '\\')">Excluir trabalho</button></div>' +
+      '<div class="msg" id="msg-' + g.id + '"></div>' +
+      '</div>';
+  }).join('');
+}
+
+async function saveGroup(id) {
+  var card = document.querySelector('.card[data-id="' + id + '"]');
+  await api('/another/admin/api/groups/' + id, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      title: card.querySelector('.f-title').value,
+      tag: card.querySelector('.f-tag').value,
+      description: card.querySelector('.f-desc').value,
+    }),
+  });
+  load();
+}
+
+async function delGroup(id) {
+  if (!confirm('Excluir este trabalho e todas as fotos enviadas?')) return;
+  await api('/another/admin/api/groups/' + id, { method: 'DELETE' });
+  load();
+}
+
+async function sendFiles(id, fileList) {
+  var files = Array.prototype.filter.call(fileList || [], function (f) { return f.type.indexOf('image/') === 0; });
+  var msg = document.getElementById('msg-' + id);
+  if (!files.length) { if (msg) msg.textContent = 'Nenhuma imagem v\\u00e1lida.'; return; }
+  msg.textContent = 'Enviando ' + files.length + ' foto(s)...';
+  var form = new FormData();
+  files.forEach(function (f) { form.append('files', f); });
+  try {
+    await api('/another/admin/api/groups/' + id + '/photos', { method: 'POST', body: form });
+    load();
+  } catch (err) {
+    msg.textContent = 'Erro no envio: ' + err.message;
+  }
+}
+
+// Arrastar e soltar (e clique para abrir o seletor) nas zonas de upload
+['dragenter', 'dragover', 'dragleave', 'drop'].forEach(function (ev) {
+  window.addEventListener(ev, function (e) {
+    var zone = e.target.closest ? e.target.closest('.drop') : null;
+    if (!zone) { if (ev === 'dragover' || ev === 'drop') e.preventDefault(); return; }
+    e.preventDefault();
+    if (ev === 'dragenter' || ev === 'dragover') zone.classList.add('over');
+    else zone.classList.remove('over');
+    if (ev === 'drop') sendFiles(zone.dataset.drop, e.dataTransfer.files);
+  });
+});
+
+document.addEventListener('click', function (e) {
+  var zone = e.target.closest('.drop');
+  if (zone && e.target.tagName !== 'INPUT') zone.querySelector('.f-files').click();
+});
+
+document.addEventListener('change', function (e) {
+  if (!e.target.classList.contains('f-files')) return;
+  var zone = e.target.closest('.drop');
+  sendFiles(zone.dataset.drop, e.target.files);
+  e.target.value = '';
+});
+
+async function delPhoto(id, filename) {
+  if (!confirm('Remover esta foto?')) return;
+  await api('/another/admin/api/groups/' + id + '/photos/' + filename, { method: 'DELETE' });
+  load();
+}
+
+document.getElementById('contentForm').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  var body = {};
+  Array.prototype.forEach.call(e.target.elements, function (el) { if (el.name) body[el.name] = el.value; });
+  await api('/another/admin/api/content', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  document.getElementById('msg-content').textContent = 'Textos salvos.';
+});
+
+document.getElementById('newGroupForm').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  var f = e.target;
+  await api('/another/admin/api/groups', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: f.title.value, tag: f.tag.value, description: f.description.value }),
+  });
+  f.reset();
+  load();
+});
+
+loadContent();
+load();
+</script>
+</body></html>`;
+
 const ROBOTS_TXT = `User-agent: *
 Allow: /$
 Disallow: /gallery/
 Disallow: /admin
 Disallow: /portfolio/admin
+Disallow: /another/admin
 Sitemap: https://www.souleandroribeiro.com.br/sitemap.xml
 `;
 
@@ -437,6 +712,11 @@ const SITEMAP_XML = `<?xml version="1.0" encoding="UTF-8"?>
     <loc>https://www.souleandroribeiro.com.br/</loc>
     <changefreq>monthly</changefreq>
     <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://www.souleandroribeiro.com.br/portfolio</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
   </url>
 </urlset>
 `;
@@ -611,6 +891,135 @@ export default {
 
     if (path === "/portfolio" || path.startsWith("/portfolio/")) {
       return env.ASSETS.fetch(request);
+    }
+
+    // ---- another.com.br: imagens (R2), dados públicos e painel ----
+    if (path.startsWith("/img/another/")) {
+      const obj = await env.PORTFOLIO_BUCKET.get("another/" + path.slice("/img/another/".length));
+      if (!obj) return new Response("Not found", { status: 404 });
+      const headers = new Headers();
+      obj.writeHttpMetadata(headers);
+      headers.set("etag", obj.httpEtag);
+      headers.set("Cache-Control", "public, max-age=31536000, immutable");
+      headers.set("Access-Control-Allow-Origin", "*");
+      return new Response(obj.body, { headers });
+    }
+
+    if (path === "/another/data.json") {
+      const [groups, content] = await Promise.all([getAnotherGroups(env), getAnotherContent(env)]);
+      return new Response(JSON.stringify({ groups, content }), {
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "public, max-age=60",
+          "Access-Control-Allow-Origin": "*",
+        },
+      });
+    }
+
+    if (path === "/another/admin" || path.startsWith("/another/admin/")) {
+      const unauth = await checkAdminAuth(request, env, path === "/another/admin");
+      if (unauth) return unauth;
+
+      if (path === "/another/admin") {
+        return new Response(ANOTHER_ADMIN_HTML, {
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "no-store",
+            "X-Robots-Tag": "noindex, nofollow",
+          },
+        });
+      }
+
+      if (path === "/another/admin/api/content" && request.method === "GET") {
+        return Response.json({ fields: ANOTHER_CONTENT_FIELDS.map(({ key, label }) => ({ key, label })), values: await getAnotherContent(env) });
+      }
+
+      if (path === "/another/admin/api/content" && request.method === "PUT") {
+        const body = await request.json();
+        const values = await getAnotherContent(env);
+        for (const f of ANOTHER_CONTENT_FIELDS) {
+          if (typeof body[f.key] === "string") values[f.key] = body[f.key].trim();
+        }
+        await env.PORTFOLIO_KV.put("another_content", JSON.stringify(values));
+        return Response.json(values);
+      }
+
+      if (path === "/another/admin/api/groups" && request.method === "GET") {
+        return Response.json(await getAnotherGroups(env));
+      }
+
+      if (path === "/another/admin/api/groups" && request.method === "POST") {
+        const body = await request.json();
+        const title = (body.title || "").trim();
+        if (!title) return new Response("Título obrigatório", { status: 400 });
+        const groups = await getAnotherGroups(env);
+        let id = slugify(title) || "trabalho";
+        let suffix = 2;
+        while (groups.some((g) => g.id === id)) id = slugify(title) + "-" + suffix++;
+        const group = { id, title, tag: (body.tag || "").trim(), description: (body.description || "").trim(), photos: [] };
+        groups.push(group);
+        await saveAnotherGroups(env, groups);
+        return Response.json(group);
+      }
+
+      const aGroup = path.match(/^\/another\/admin\/api\/groups\/([^/]+)$/);
+      if (aGroup && request.method === "PUT") {
+        const groups = await getAnotherGroups(env);
+        const g = groups.find((x) => x.id === aGroup[1]);
+        if (!g) return new Response("Trabalho não encontrado", { status: 404 });
+        const body = await request.json();
+        if (typeof body.title === "string" && body.title.trim()) g.title = body.title.trim();
+        if (typeof body.tag === "string") g.tag = body.tag.trim();
+        if (typeof body.description === "string") g.description = body.description.trim();
+        await saveAnotherGroups(env, groups);
+        return Response.json(g);
+      }
+
+      if (aGroup && request.method === "DELETE") {
+        const groups = await getAnotherGroups(env);
+        const g = groups.find((x) => x.id === aGroup[1]);
+        if (!g) return new Response("Trabalho não encontrado", { status: 404 });
+        for (const p of g.photos) {
+          if (!/^https?:/.test(p) && p.indexOf("img/") !== 0) await env.PORTFOLIO_BUCKET.delete(`another/${g.id}/${p}`);
+        }
+        await saveAnotherGroups(env, groups.filter((x) => x.id !== g.id));
+        return new Response(null, { status: 204 });
+      }
+
+      const aUpload = path.match(/^\/another\/admin\/api\/groups\/([^/]+)\/photos$/);
+      if (aUpload && request.method === "POST") {
+        const groups = await getAnotherGroups(env);
+        const g = groups.find((x) => x.id === aUpload[1]);
+        if (!g) return new Response("Trabalho não encontrado", { status: 404 });
+        const form = await request.formData();
+        for (const file of form.getAll("files")) {
+          if (!file || typeof file === "string") continue;
+          const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+          const filename = `${Date.now()}_${safe}`;
+          await env.PORTFOLIO_BUCKET.put(`another/${g.id}/${filename}`, await file.arrayBuffer(), {
+            httpMetadata: { contentType: file.type || "image/jpeg" },
+          });
+          g.photos.push(filename);
+        }
+        await saveAnotherGroups(env, groups);
+        return Response.json(g);
+      }
+
+      const aPhoto = path.match(/^\/another\/admin\/api\/groups\/([^/]+)\/photos\/(.+)$/);
+      if (aPhoto && request.method === "DELETE") {
+        const groups = await getAnotherGroups(env);
+        const g = groups.find((x) => x.id === aPhoto[1]);
+        if (!g) return new Response("Trabalho não encontrado", { status: 404 });
+        const filename = decodeURIComponent(aPhoto[2]);
+        if (!/^https?:/.test(filename) && filename.indexOf("img/") !== 0) {
+          await env.PORTFOLIO_BUCKET.delete(`another/${g.id}/${filename}`);
+        }
+        g.photos = g.photos.filter((p) => p !== filename);
+        await saveAnotherGroups(env, groups);
+        return Response.json(g);
+      }
+
+      return new Response("Not found", { status: 404 });
     }
 
     // Root: Leandro Ribeiro landing hero
