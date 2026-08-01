@@ -240,11 +240,11 @@ const HOME_HTML = `<!DOCTYPE html>
 </style>
 </head>
 <body>
-  <header class="hero" role="banner">
+  <header class="hero" role="banner" aria-label="Seção principal com imagem de fundo de eventos corporativos">
     <div class="wrap">
       <div class="content">
         <h1>LEANDRO RIBEIRO <span class="sep">|</span> Fotógrafo <span class="sep">|</span> Diretor de Criação</h1>
-        <p style="margin-bottom:16px;font-size:1.05rem;color:var(--ink);line-height:1.6">20+ anos cobrindo eventos corporativos, congressos, palestras, shows e grandes ativações no Rio de Janeiro e Brasil.</p>
+        <h2 style="font-family:var(--font);font-weight:400;font-size:1.05rem;color:var(--ink);line-height:1.6;margin-bottom:16px;letter-spacing:0">Cobertura fotográfica de eventos corporativos em Rio de Janeiro e Brasil</h2>
         <p class="meta">
           <a class="wa" href="https://wa.me/5521983267661" target="_blank" rel="noopener" aria-label="WhatsApp +55 21 98326 7661">+55 21.98326.7661</a>
           <span class="dot">·</span> Rio de Janeiro <span class="dot">·</span> Brasil <span class="dot">·</span>
@@ -258,7 +258,7 @@ const HOME_HTML = `<!DOCTYPE html>
     </div>
   </header>
 
-  <footer class="site-footer">
+  <footer class="site-footer" role="contentinfo">
     <a href="https://www.another.com.br" target="_blank" rel="noopener" class="another-brand">another<span class="another-dot">.</span></a>
     <p class="footer-credit">Projeto assinado por ArtiGO!design</p>
   </footer>
@@ -736,11 +736,20 @@ export default {
       return new Response(SITEMAP_XML, { headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=86400" } });
 
     if (path === "/admin/login" && request.method === "POST") {
+      const ip = request.headers.get("cf-connecting-ip") || "unknown";
+      const rateLimitKey = `login_attempt:${ip}`;
+      const attempt = await env.PORTFOLIO_KV.get(rateLimitKey);
+      const attemptCount = attempt ? parseInt(attempt, 10) : 0;
+      if (attemptCount >= 5) {
+        return new Response(JSON.stringify({ ok: false, err: "Muitas tentativas. Tente novamente em 10 minutos." }), { status: 429, headers: { "Content-Type": "application/json" } });
+      }
       const body = await request.json().catch(() => ({}));
       const okEmail = (body.email || "").trim().toLowerCase() === (env.ADMIN_EMAIL || "").toLowerCase();
       if (!okEmail || !env.ADMIN_PASSWORD || body.password !== env.ADMIN_PASSWORD) {
+        await env.PORTFOLIO_KV.put(rateLimitKey, String(attemptCount + 1), { expirationTtl: 600 });
         return new Response(JSON.stringify({ ok: false }), { status: 401, headers: { "Content-Type": "application/json" } });
       }
+      await env.PORTFOLIO_KV.delete(rateLimitKey);
       const exp = Date.now() + 7 * 24 * 60 * 60 * 1000;
       const token = exp + "." + (await hmac(env, String(exp)));
       return new Response(JSON.stringify({ ok: true }), {
